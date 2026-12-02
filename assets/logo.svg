@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 480 480" role="img">
+  <title>Twofold Harness</title>
+  <rect width="480" height="480" rx="88" fill="#0b0b0b" />
+  <g transform="translate(48 48) scale(8.0)">
+    <path fill="#ff5f1f" d="M8 8H32L24 16H16V24L8 32Z" />
+    <path fill="#d6c6f0" d="M40 40H16L24 32H32V24L40 16Z" />
+  </g>
+</svg>

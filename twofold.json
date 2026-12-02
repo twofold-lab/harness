@@ -1,0 +1,106 @@
+{
+  "version": "0.1",
+  "adapter": {
+    "default": "antigravity",
+    "antigravity": {
+      "model": "auto",
+      "mode": "accept-edits",
+      "sandbox": true
+    }
+  },
+  "scope": {
+    "allowWrite": [
+      "src/**",
+      "test/**",
+      "scripts/**",
+      "skills/**",
+      "rules/**",
+      "README.md",
+      "package.json",
+      "tsconfig.json",
+      "plugin.json"
+    ],
+    "denyWrite": [
+      ".env*",
+      "**/*.pem",
+      "**/*.key",
+      ".git/**",
+      ".agents/hooks.json",
+      "hooks.json",
+      "twofold.json"
+    ],
+    "denyRead": [
+      ".env",
+      ".env.local",
+      "**/.npmrc",
+      "**/*credentials*"
+    ]
+  },
+  "policy": {
+    "failMode": "closed",
+    "taintToSink": {
+      "enabled": true,
+      "taintSources": [
+        "search_web",
+        "read_url_content",
+        "mcp:*"
+      ],
+      "guardedSinks": [
+        "run_command",
+        "call_mcp_tool"
+      ],
+      "onTaintedSink": "force_ask"
+    },
+    "commands": {
+      "allow": [
+        "npm run check",
+        "npm run build",
+        "npm test",
+        "pnpm check",
+        "pnpm build",
+        "pnpm test",
+        "git status*",
+        "git diff*",
+        "agy plugin validate*"
+      ],
+      "ask": [
+        "npm install*",
+        "pnpm install*",
+        "pnpm add*",
+        "git commit*"
+      ],
+      "deny": [
+        "rm -rf*",
+        "git push*",
+        "git reset --hard*",
+        "curl*|*sh*",
+        "Invoke-Expression*",
+        "iex *"
+      ]
+    }
+  },
+  "redact": {
+    "mode": "enforce",
+    "entropy": true,
+    "pii": ["email", "phone", "ssn", "credit_card"],
+    "secrets": "all",
+    "rewriteToolArgs": true,
+    "blockOnDiffLeak": true
+  },
+  "budgets": {
+    "maxInvocations": 40,
+    "maxToolCalls": 160,
+    "maxTokens": 300000,
+    "maxWallClockSeconds": 600,
+    "maxVerifyRetries": 2
+  },
+  "verify": [
+    { "name": "typecheck", "command": "npm run check", "timeoutSeconds": 60 },
+    { "name": "tests", "command": "npm test", "timeoutSeconds": 120 }
+  ],
+  "receipts": {
+    "dir": ".twofold/runs",
+    "includeDiffPatch": true,
+    "prSummary": true
+  }
+}

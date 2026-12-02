@@ -1,0 +1,69 @@
+{
+  "name": "@twofold-lab/harness",
+  "version": "0.1.0",
+  "description": "Deterministic meta-harness primitive for coding agents (Antigravity-first): policy gates, secret redaction, scope guards, isolated worktree execution, and SHA-256 run receipts.",
+  "license": "MIT",
+  "author": "Twofold <hello@twofold.tech>",
+  "homepage": "https://twofold.tech",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/twofold-lab/harness.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "twofold": "./dist/cli/index.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./contract": {
+      "types": "./dist/contract/index.d.ts",
+      "import": "./dist/contract/index.js"
+    },
+    "./redact": {
+      "types": "./dist/redact/index.d.ts",
+      "import": "./dist/redact/index.js"
+    },
+    "./gate": {
+      "types": "./dist/gate/index.d.ts",
+      "import": "./dist/gate/index.js"
+    },
+    "./receipt": {
+      "types": "./dist/receipt/index.d.ts",
+      "import": "./dist/receipt/index.js"
+    },
+    "./adapters": {
+      "types": "./dist/adapters/index.d.ts",
+      "import": "./dist/adapters/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "assets",
+    "plugin.json",
+    "hooks.json",
+    "rules",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "tsc --noEmit",
+    "test": "node scripts/build.mjs && node --test test/*.test.mjs",
+    "validate:plugin": "agy plugin validate . --strict --json"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}
