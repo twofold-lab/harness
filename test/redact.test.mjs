@@ -82,3 +82,26 @@ test("redactValue recursively scrubs nested objects without leaking plaintext", 
   assert.ok(!value.CommandLine.includes("AbCdEf1234567890GhIjKlMnOpQrStUv"));
   assert.equal(value.nested.owner, "[REDACTED:EMAIL_ADDRESS]");
 });
+
+test("redacts valid Luhn credit card numbers as CREDIT_CARD while leaving invalid-Luhn 16-digit numbers untouched", async () => {
+  const redactor = createRedactor();
+  const input = [
+    "validDashed=4532-0151-1283-0366",
+    "validCompact=4111111111111111",
+    "invalidDashed=4532-0151-1283-0367",
+    "invalidCompact=4111111111111112",
+  ].join("\n");
+
+  const res = await redactor.redact(input);
+  assert.equal(res.findings.length, 2);
+  assert.ok(res.findings.every((f) => f.ruleId === "CREDIT_CARD"));
+  assert.equal(
+    res.text,
+    [
+      "validDashed=[REDACTED:CREDIT_CARD]",
+      "validCompact=[REDACTED:CREDIT_CARD]",
+      "invalidDashed=4532-0151-1283-0367",
+      "invalidCompact=4111111111111112",
+    ].join("\n"),
+  );
+});
