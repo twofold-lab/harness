@@ -130,7 +130,21 @@ export async function handleHookEvent(input: AnyHookInput): Promise<HookOutput> 
         caseInsensitivePaths: CASE_INSENSITIVE_PATHS,
       });
 
-      if (evaluation.decision === "deny") {
+      const isConductorManaged = process.env.TWOFOLD_CONDUCTOR === "1";
+      let effectiveDecision = evaluation.decision;
+      let effectiveReason = evaluation.reason;
+
+      // In headless Outer Conductor Mode without an interactive UI, `ask`/`force_ask`
+      // aborts the agy turn; downgrade to an explicit `deny` with guidance so the agent adapts.
+      if (
+        isConductorManaged &&
+        (effectiveDecision === "ask" || effectiveDecision === "force_ask")
+      ) {
+        effectiveDecision = "deny";
+        effectiveReason = `Non-interactive conductor denied unapproved action (policy=${evaluation.decision}, rule=${evaluation.ruleId}): ${evaluation.reason ?? "requires approval"}. Use allowed tools or commands instead.`;
+      }
+
+      if (effectiveDecision === "deny") {
         state.deniedCalls += 1;
       }
       if (evaluation.findings && evaluation.findings.length > 0) {
@@ -142,17 +156,17 @@ export async function handleHookEvent(input: AnyHookInput): Promise<HookOutput> 
         callId: input.toolCall.id,
         stepIdx: input.stepIdx,
         toolName: input.toolCall.name,
-        decision: evaluation.decision,
+        decision: effectiveDecision,
         ruleId: evaluation.ruleId,
-        reason: evaluation.reason,
+        reason: effectiveReason,
         taintTriggered: evaluation.taintTriggered ?? false,
         findingCount: evaluation.findings?.length ?? 0,
         args: safeArgs,
       });
 
       return {
-        decision: evaluation.decision,
-        ...(evaluation.reason ? { reason: evaluation.reason } : {}),
+        decision: effectiveDecision,
+        ...(effectiveReason ? { reason: effectiveReason } : {}),
         ...(evaluation.overwriteArgs ? { overwrite: evaluation.overwriteArgs } : {}),
       };
     }

@@ -131,3 +131,26 @@ test("hook-entry.cjs fails closed on malformed JSON stdin", () => {
   const out = invokeHook("{bad json", {});
   assert.equal(out.decision, "deny");
 });
+
+test("hook-entry.cjs converts ask to deny in non-interactive conductor mode", () => {
+  const workDir = mkdtempSync(path.join(os.tmpdir(), "twofold-hook-cond-"));
+  const stateDir = mkdtempSync(path.join(os.tmpdir(), "twofold-hook-cond-state-"));
+  try {
+    const out = invokeHook(
+      {
+        conversationId: "conv-cond-1",
+        cwd: workDir,
+        workspacePaths: [workDir],
+        hookEventName: "PreToolUse",
+        stepIdx: 1,
+        toolCall: { id: "t1", name: "run_command", args: { CommandLine: "dir" } },
+      },
+      { TWOFOLD_CONDUCTOR: "1", TWOFOLD_STATE_DIR: stateDir },
+    );
+    assert.equal(out.decision, "deny");
+    assert.ok(out.reason?.includes("Non-interactive conductor denied"));
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+    rmSync(stateDir, { recursive: true, force: true });
+  }
+});

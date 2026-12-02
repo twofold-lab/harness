@@ -21,6 +21,7 @@ export interface RunHarnessOptions {
   mode?: "accept-edits" | "auto" | "plan";
   sandbox?: boolean;
   keepWorktree?: boolean;
+  requireChanges?: boolean;
   onEvent?: (event: HarnessEvent) => void;
   receiptSink?: ReceiptSink;
 }

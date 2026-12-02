@@ -7,6 +7,7 @@ export async function runConductorCommand(args: {
   mode?: "accept-edits" | "auto" | "plan";
   sandbox?: boolean;
   keepWorktree?: boolean;
+  requireChanges?: boolean;
   json?: boolean;
 }): Promise<number> {
   const result = await runHarness({
@@ -16,6 +17,7 @@ export async function runConductorCommand(args: {
     mode: args.mode,
     sandbox: args.sandbox,
     keepWorktree: args.keepWorktree,
+    requireChanges: args.requireChanges,
     onEvent: args.json
       ? undefined
       : (ev) => {
@@ -35,6 +37,7 @@ export async function runConductorCommand(args: {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   } else {
     process.stdout.write(`\nTwofold Run ${result.receipt.status.toUpperCase()} — ${result.receipt.runId}\n`);
+    process.stdout.write(`  Files:    ${result.receipt.filesChanged.length} changed\n`);
     process.stdout.write(`  Receipt:  ${result.receiptPath}\n`);
     if (result.summaryPath) {
       process.stdout.write(`  Summary:  ${result.summaryPath}\n`);

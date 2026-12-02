@@ -144,6 +144,14 @@ export async function runHarness(options: RunHarnessOptions): Promise<RunHarness
       }
 
       report = await runIndependentVerification(executionDir, contract);
+      const missingRequiredChanges =
+        Boolean(options.requireChanges) && report.filesChanged.length === 0;
+      if (missingRequiredChanges) {
+        report.passed = false;
+        report.failureSummary.push(
+          "No repository files were modified, but --require-changes is enabled. Complete the requested file edit before stopping.",
+        );
+      }
       if (report.passed && !turnError) {
         status = "passed";
         break;

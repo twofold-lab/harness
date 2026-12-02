@@ -18,7 +18,8 @@ Usage:
   twofold verify <receipt.json> [--json]      Verify RunReceipt SHA-256 hash & audit hash chain offline
   twofold doctor [--json]                     Verify node, git, agy CLI, contract & hook latency
   twofold run --task "<prompt>" [options]     Run Antigravity in an isolated worktree with verify & receipt
-              [--model <id>] [--mode accept-edits|auto|plan] [--no-sandbox] [--drop-worktree] [--json]
+              [--model <id>] [--mode accept-edits|auto|plan] [--no-sandbox]
+              [--require-changes] [--drop-worktree] [--json]
   twofold hook                                Execute one Antigravity lifecycle hook event from stdin JSON
 `;
 
@@ -107,6 +108,7 @@ async function main(): Promise<void> {
           mode: { type: "string" },
           "no-sandbox": { type: "boolean", default: false },
           "drop-worktree": { type: "boolean", default: false },
+          "require-changes": { type: "boolean", default: false },
           json: { type: "boolean", default: false },
         },
       });
@@ -127,6 +129,7 @@ async function main(): Promise<void> {
           mode,
           sandbox: values["no-sandbox"] ? false : undefined,
           keepWorktree: values["drop-worktree"] ? false : true,
+          requireChanges: Boolean(values["require-changes"]),
           json: Boolean(values.json),
         }),
       );
