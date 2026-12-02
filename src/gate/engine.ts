@@ -96,6 +96,41 @@ export function isCommandTool(toolName: string): boolean {
   return COMMAND_TOOLS.has(toolName.toLowerCase());
 }
 
+const PATH_ARG_KEYS = new Set([
+  "Path",
+  "path",
+  "TargetFile",
+  "targetFile",
+  "AbsolutePath",
+  "absolutePath",
+  "FilePath",
+  "filePath",
+  "file",
+  "Destination",
+  "destination",
+  "SearchPath",
+  "DirectoryPath",
+]);
+
+const WRITE_CONTENT_KEYS = new Set([
+  "Content",
+  "content",
+  "CodeContent",
+  "Replacement",
+  "ReplacementContent",
+  "ReplacementChunks",
+]);
+
+function isSinkToolForOverwrite(toolName: string): boolean {
+  const lower = toolName.toLowerCase();
+  return (
+    isCommandTool(lower) ||
+    lower === "call_mcp_tool" ||
+    lower.startsWith("mcp_") ||
+    lower === "execute_browser_javascript"
+  );
+}
+
 export function createInitialSessionState(params: {
   conversationId: string;
   runId: string;
@@ -269,56 +304,70 @@ export async function evaluateToolCall(params: {
   }
 
   // 6. Deterministic secret/PII redaction on tool arguments
-  if (contract.redact.mode !== "off") {
-    const { value: scrubbedArgs, findings, changed } = await redactor.redactValue(envelope.args);
-    if (changed && findings.length > 0) {
-      const highSeveritySecrets = findings.filter((f) => f.category !== "pii");
-      if (contract.redact.mode === "enforce") {
-        // Never allow raw secrets to be written to disk via write/edit tools
-        if (isWriteTool(toolName) && highSeveritySecrets.length > 0) {
-          return {
-            decision: "deny",
-            ruleId: "REDACT_BLOCK_SECRET_WRITE",
-            reason: `Blocked write containing ${highSeveritySecrets.length} secret finding(s) (${highSeveritySecrets.map((f) => f.ruleId).join(", ")}).`,
-            taintTriggered,
-            findings,
-          };
+  // Never scan or overwrite read-only file navigation tools or path keys;
+  // for write tools, inspect only newly written content fields (never Target or Path) and never silently mutate code.
+  if (contract.redact.mode !== "off" && !isReadTool(toolName)) {
+    if (isWriteTool(toolName)) {
+      const contentOnly: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(envelope.args)) {
+        if (WRITE_CONTENT_KEYS.has(k)) {
+          contentOnly[k] = v;
         }
-        // For commands or MCP calls, rewrite changed top-level args via Antigravity `overwrite` if allowed
-        if (contract.redact.rewriteToolArgs) {
-          const overwriteArgs: Record<string, unknown> = {};
-          for (const key of Object.keys(scrubbedArgs)) {
-            if (JSON.stringify(scrubbedArgs[key]) !== JSON.stringify(envelope.args[key])) {
-              overwriteArgs[key] = scrubbedArgs[key];
+      }
+      if (Object.keys(contentOnly).length > 0) {
+        const { findings } = await redactor.redactValue(contentOnly);
+        const highSeveritySecrets = findings.filter((f) => f.category !== "pii");
+        if (highSeveritySecrets.length > 0) {
+          if (contract.redact.mode === "enforce") {
+            return {
+              decision: "deny",
+              ruleId: "REDACT_BLOCK_SECRET_WRITE",
+              reason: `Blocked write containing ${highSeveritySecrets.length} secret finding(s) (${highSeveritySecrets.map((f) => f.ruleId).join(", ")}).`,
+              taintTriggered,
+              findings: highSeveritySecrets,
+            };
+          }
+          return { decision, ruleId, reason, taintTriggered, findings: highSeveritySecrets };
+        }
+      }
+    } else if (isSinkToolForOverwrite(toolName)) {
+      const nonPathArgs: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(envelope.args)) {
+        if (!PATH_ARG_KEYS.has(k)) {
+          nonPathArgs[k] = v;
+        }
+      }
+      const { value: scrubbedArgs, findings, changed } = await redactor.redactValue(nonPathArgs);
+      if (changed && findings.length > 0) {
+        if (contract.redact.mode === "enforce") {
+          if (contract.redact.rewriteToolArgs) {
+            const overwriteArgs: Record<string, unknown> = {};
+            for (const key of Object.keys(scrubbedArgs)) {
+              if (JSON.stringify(scrubbedArgs[key]) !== JSON.stringify(nonPathArgs[key])) {
+                overwriteArgs[key] = scrubbedArgs[key];
+              }
             }
+            return {
+              decision,
+              ruleId: "REDACT_OVERWRITE_ARGS",
+              reason:
+                reason ??
+                `Redacted ${findings.length} sensitive finding(s) in tool arguments before execution.`,
+              overwriteArgs,
+              taintTriggered,
+              findings,
+            };
           }
           return {
-            decision,
-            ruleId: "REDACT_OVERWRITE_ARGS",
-            reason:
-              reason ??
-              `Redacted ${findings.length} sensitive finding(s) in tool arguments before execution.`,
-            overwriteArgs,
+            decision: "deny",
+            ruleId: "REDACT_BLOCK_ARGS",
+            reason: `Blocked tool call containing ${findings.length} sensitive finding(s) (${findings.map((f) => f.ruleId).join(", ")}).`,
             taintTriggered,
             findings,
           };
         }
-        return {
-          decision: "deny",
-          ruleId: "REDACT_BLOCK_ARGS",
-          reason: `Blocked tool call containing ${findings.length} sensitive finding(s) (${findings.map((f) => f.ruleId).join(", ")}).`,
-          taintTriggered,
-          findings,
-        };
+        return { decision, ruleId, reason, taintTriggered, findings };
       }
-      // warn mode: attach findings for audit without mutating/blocking
-      return {
-        decision,
-        ruleId,
-        reason,
-        taintTriggered,
-        findings,
-      };
     }
   }
 

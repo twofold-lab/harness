@@ -43,6 +43,11 @@ export function isBenignSegmentedIdentifier(token: string): boolean {
   if (token.includes("+") || token.includes("=")) {
     return false;
   }
+  // Multi-directory filesystem path (e.g. "twofold/runs/worktrees/run_mx6e5cn9_xxymj1/test/redact")
+  const pathParts = token.split("/").filter((s) => s.length > 0);
+  if (pathParts.length >= 3 && pathParts.every((p) => p.length <= 36 && /^[A-Za-z0-9._-]+$/.test(p))) {
+    return true;
+  }
   const segments = token.split(/[-_/]/).filter((s) => s.length > 0);
   if (segments.length < 2) return false;
   return segments.every(isBenignSegment);

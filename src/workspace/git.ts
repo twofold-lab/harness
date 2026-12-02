@@ -116,6 +116,10 @@ export function getWorkingTreeDiff(cwd: string): string {
       .filter(Boolean);
 
     for (const relFile of untracked) {
+      const posixRel = relFile.replace(/\\/g, "/");
+      if (posixRel === ".agents/hooks.json" || posixRel.startsWith(".twofold/")) {
+        continue;
+      }
       const fullPath = path.join(cwd, relFile);
       if (!existsSync(fullPath)) continue;
       try {

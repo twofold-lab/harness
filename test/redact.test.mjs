@@ -41,6 +41,7 @@ test("calibrated entropy detector catches random tokens while ignoring git hashe
     "short 5baa61e4c9b93f3f0682250b6cf8331b7ee68fd8",
     "file src/product-portfolio-structured-v2.ts",
     "slug order_summary_wave01_pg17",
+    "D:/github/harness/.twofold/runs/worktrees/run_mx6e5cn9_xxymj1/test/redact.test.mjs",
   ].join("\n");
 
   const benignRes = await redactor.redact(benign);

@@ -179,6 +179,39 @@ test("blocks secret writes and overwrites leaked tokens in command args", async 
   assert.equal(cmdLeak.decision, "allow");
   assert.equal(cmdLeak.ruleId, "REDACT_OVERWRITE_ARGS");
   assert.equal(cmdLeak.overwriteArgs?.CommandLine, "git status -- [REDACTED:AWS_KEY]");
+
+  // Never overwrite read_file paths or edit_file Target quotes
+  const readPath = await evaluateToolCall({
+    contract,
+    state,
+    redactor,
+    envelope: {
+      callId: "c7",
+      toolName: "read_file",
+      args: { Path: "D:/github/harness/.twofold/runs/worktrees/run_mx6e5cn9_xxymj1/test/redact.test.mjs" },
+      resolvedPaths: [{ raw: "test/redact.test.mjs", relativePath: "test/redact.test.mjs", outsideWorkspace: false }],
+    },
+  });
+  assert.equal(readPath.decision, "allow");
+  assert.equal(readPath.overwriteArgs, undefined);
+
+  const editTargetQuote = await evaluateToolCall({
+    contract,
+    state,
+    redactor,
+    envelope: {
+      callId: "c8",
+      toolName: "edit_file",
+      args: {
+        Path: "test/redact.test.mjs",
+        Target: "const oldToken = '8kZ9qL2mX7vP4nR1wT6yB3cF5jH0dG8s';",
+        Replacement: "const safeLine = 'hello';",
+      },
+      resolvedPaths: [{ raw: "test/redact.test.mjs", relativePath: "test/redact.test.mjs", outsideWorkspace: false }],
+    },
+  });
+  assert.equal(editTargetQuote.decision, "allow");
+  assert.equal(editTargetQuote.overwriteArgs, undefined);
 });
 
 test("PreInvocation blocks secrets in prompts and enforces budgets without spamming", async () => {

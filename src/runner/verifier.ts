@@ -85,7 +85,8 @@ export async function runIndependentVerification(
       });
     } catch (err) {
       const e = err as { status?: number; stderr?: string; stdout?: string; message?: string };
-      const excerpt = `${e.stderr ?? ""}\n${e.stdout ?? ""}`.trim().slice(0, 800) || (e.message ?? "");
+      const combined = `${e.stderr ?? ""}\n${e.stdout ?? ""}`.trim() || (e.message ?? "");
+      const excerpt = combined.length > 1500 ? `...\n${combined.slice(-1500)}` : combined;
       steps.push({
         name: step.name,
         command: step.command,
