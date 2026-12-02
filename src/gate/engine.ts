@@ -19,6 +19,8 @@ const WRITE_TOOLS = new Set([
   "edit_file",
   "replace_file_content",
   "multi_replace_file_content",
+  "sed_file",
+  "notebook_edit",
   "delete_file",
   "move_file",
 ]);
@@ -28,9 +30,12 @@ const READ_TOOLS = new Set([
   "view_file",
   "view_file_outline",
   "view_code_item",
+  "grep_search",
+  "find_by_name",
+  "list_dir",
 ]);
 
-const COMMAND_TOOLS = new Set(["run_command"]);
+const COMMAND_TOOLS = new Set(["run_command", "send_command_input"]);
 
 const DECISION_SEVERITY: Record<GateDecision, number> = {
   allow: 0,
@@ -63,8 +68,11 @@ export function extractRawTargetPaths(args: Record<string, unknown>): string[] {
     "absolutePath",
     "FilePath",
     "filePath",
+    "file",
     "Destination",
     "destination",
+    "SearchPath",
+    "DirectoryPath",
   ];
   const out: string[] = [];
   for (const key of keys) {

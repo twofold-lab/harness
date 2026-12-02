@@ -25,10 +25,10 @@ export class HookStateStore {
   readonly auditPath: string;
   readonly conversationId: string;
 
-  constructor(cwd: string, conversationId: string) {
+  constructor(cwd: string, conversationId: string, stateRootOverride?: string) {
     this.conversationId = conversationId || "local";
     const safeId = sanitizeId(this.conversationId);
-    this.baseDir = path.join(resolveStateRoot(cwd), safeId);
+    this.baseDir = path.join(stateRootOverride ? path.resolve(stateRootOverride) : resolveStateRoot(cwd), safeId);
     this.statePath = path.join(this.baseDir, "state.json");
     this.auditPath = path.join(this.baseDir, "audit.jsonl");
     mkdirSync(this.baseDir, { recursive: true });

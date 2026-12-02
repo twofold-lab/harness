@@ -1,4 +1,14 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AntigravityAdapter, emptyUsage } from "../adapters/antigravity.js";
@@ -16,10 +26,15 @@ function resolveHookEntryPath(): string {
   return path.resolve(here, "..", "hook-entry.cjs");
 }
 
-function stageEphemeralHooks(worktreeDir: string, hookEntryPath: string): void {
+function stageEphemeralHooks(
+  worktreeDir: string,
+  hookEntryPath: string,
+  stateDir: string,
+  runId: string,
+): void {
   const agentsDir = path.join(worktreeDir, ".agents");
   mkdirSync(agentsDir, { recursive: true });
-  const cmd = `node "${hookEntryPath}"`;
+  const cmd = `node "${hookEntryPath}" --conductor --run-id "${runId}" --state-dir "${stateDir}"`;
   const hooksJson = {
     "twofold-conductor": {
       SessionStart: [{ type: "command", command: cmd, timeout: 10 }],
@@ -51,6 +66,7 @@ export async function runHarness(options: RunHarnessOptions): Promise<RunHarness
   let executionDir = repo.rootDir;
   let worktreePath: string | undefined;
   let branchName: string | undefined;
+  let linkedNodeModulesPath: string | undefined;
 
   if (repo.isGitRepo && repo.baseCommit !== "UNCOMMITTED") {
     branchName = `twofold/${runId}`;
@@ -63,6 +79,22 @@ export async function runHarness(options: RunHarnessOptions): Promise<RunHarness
       baseRef: repo.baseCommit,
     });
     executionDir = worktreePath;
+
+    // Share read-only node_modules via junction/symlink so verification commands work instantly
+    const rootNodeModules = path.join(repo.rootDir, "node_modules");
+    const wtNodeModules = path.join(worktreePath, "node_modules");
+    if (existsSync(rootNodeModules) && !existsSync(wtNodeModules)) {
+      try {
+        symlinkSync(
+          rootNodeModules,
+          wtNodeModules,
+          process.platform === "win32" ? "junction" : "dir",
+        );
+        linkedNodeModulesPath = wtNodeModules;
+      } catch {
+        // non-fatal; project may not use node_modules
+      }
+    }
   }
 
   const hookEntryPath = resolveHookEntryPath();
@@ -71,7 +103,7 @@ export async function runHarness(options: RunHarnessOptions): Promise<RunHarness
   if (hadExistingHooks) {
     originalHooksBackup = readFileSync(path.join(executionDir, ".agents", "hooks.json"), "utf8");
   }
-  stageEphemeralHooks(executionDir, hookEntryPath);
+  stageEphemeralHooks(executionDir, hookEntryPath, stateDir, runId);
 
   let conversationId = runId;
   let finalUsage: UsageTotals = emptyUsage();
@@ -144,7 +176,7 @@ export async function runHarness(options: RunHarnessOptions): Promise<RunHarness
   }
 
   // Pull hash-chained audit telemetry recorded by the hooks during the run
-  const store = new HookStateStore(executionDir, conversationId);
+  const store = new HookStateStore(executionDir, conversationId, stateDir);
   const state = store.loadOrInit(contractHash);
   const auditEntries = store.readAuditEntries();
 
@@ -218,6 +250,20 @@ export async function runHarness(options: RunHarnessOptions): Promise<RunHarness
 
   // Keep worktree by default if there are changes to inspect, unless caller asks to drop it
   if (worktreePath && options.keepWorktree === false) {
+    if (linkedNodeModulesPath && existsSync(linkedNodeModulesPath)) {
+      try {
+        const st = lstatSync(linkedNodeModulesPath);
+        if (st.isSymbolicLink()) {
+          if (process.platform === "win32") {
+            rmdirSync(linkedNodeModulesPath);
+          } else {
+            unlinkSync(linkedNodeModulesPath);
+          }
+        }
+      } catch {
+        // ignore junction cleanup failure
+      }
+    }
     removeWorktree(repo.rootDir, worktreePath);
     worktreePath = undefined;
   }

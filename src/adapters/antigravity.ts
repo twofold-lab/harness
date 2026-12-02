@@ -378,8 +378,11 @@ export class AntigravityAdapter implements AgentAdapter {
       "stream-json",
       "--output-format",
       "stream-json",
-      "--disable-slash-commands",
     ];
+
+    if (options.mode !== "plan") {
+      args.push("--disable-slash-commands");
+    }
 
     if (options.mode) {
       args.push("--mode", options.mode);
